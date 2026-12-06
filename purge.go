@@ -118,7 +118,8 @@ func runPurge(token string, args []string) {
 		cutoff.Format("2006-01-02"), len(channels), nameList, *dryRun)
 
 	total, failed := 0, 0
-	for _, ch := range channels {
+	for i, ch := range channels {
+		log.Printf("#%s (%d/%d)", ch.Name, i+1, len(channels))
 		found := 0
 		before := snowflakeAt(cutoff)
 		for {
