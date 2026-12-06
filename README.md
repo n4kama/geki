@@ -27,6 +27,16 @@ e.g. `!geki set madge https://cdn.7tv.app/emote/01F6ASPNM00009TPCEMWQTT4XX/4x.pn
 
 Whitelists and overrides live per-guild in `servers.json`. Use the account's Discord username (handle), not its display name.
 
+## Purge a user's old messages (CLI)
+
+```sh
+sudo bash -c 'set -a; . /etc/geki.env; geki purge --guild <server-id> --user <user-id> --older-than 1y [--dry-run]'
+```
+
+Deletes every message the user posted on that server before the cutoff (`90d`, `2w`, `6m`, `1y`), plus Geki's webhook reposts of their messages. A repost is matched by display name: the user's current username, global name and server nickname by default, and older names can be added with `--name <name>` (repeatable). A repost by someone else under one of those names is deleted too. `--dry-run` lists the messages without deleting them.
+
+The bot reads every channel's history (no search API for bots) and deletes messages one at a time (bulk delete only covers the last 14 days). On a large server this can take an hour or more. Deleted messages are gone, so relaunching an interrupted run picks up where it stopped. Use `tmux` or `systemd-run` to survive an SSH disconnect. Channels Geki can't read, and private archived threads without **Manage Threads**, are skipped and logged.
+
 ## Run (local dev)
 
 ```sh

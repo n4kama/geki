@@ -851,6 +851,10 @@ func main() {
 	if token == "" {
 		log.Fatal("set DISCORD_TOKEN")
 	}
+	if len(os.Args) > 1 && os.Args[1] == "purge" {
+		runPurge(token, os.Args[2:])
+		return
+	}
 	groqKey = os.Getenv("GROQ_API_KEY")
 	if groqKey == "" {
 		log.Println("GROQ_API_KEY unset — @geki roast replies disabled")
