@@ -65,3 +65,13 @@ func TestParseEnv(t *testing.T) {
 		}
 	}
 }
+
+func TestPurgeMatchWebhookID(t *testing.T) {
+	gatus := &discordgo.Message{WebhookID: "gatus", Author: &discordgo.User{ID: "gatus", Username: "Gatus"}}
+	if !purgeMatch(gatus, "gatus", map[string]bool{}, map[string]bool{}) {
+		t.Error("message from the --user webhook not matched")
+	}
+	if purgeMatch(gatus, "me", map[string]bool{}, map[string]bool{}) {
+		t.Error("message from another webhook matched")
+	}
+}

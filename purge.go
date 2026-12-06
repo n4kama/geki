@@ -15,6 +15,7 @@ const purgeUsage = `usage: geki purge --guild <id> --user <id> --older-than <N{d
 
 Deletes every message the user posted on the server before the cutoff, plus the
 messages Geki reposted for them through its webhooks (matched by display name).
+--user also takes a webhook ID, to delete what that webhook posted (e.g. Gatus).
 With --dry-run, lists them without deleting anything.`
 
 // parseAge turns "90d", "2w", "6m" or "1y" into the instant that far before now.
@@ -45,11 +46,11 @@ func snowflakeAt(t time.Time) string {
 	return strconv.FormatInt((t.UnixMilli()-1420070400000)<<22, 10)
 }
 
-// purgeMatch reports whether m was posted by the user, either directly or as a
-// repost through one of Geki's webhooks under one of the user's names.
+// purgeMatch reports whether m was posted by userID (a user or a webhook), or
+// is a repost through one of Geki's webhooks under one of the user's names.
 func purgeMatch(m *discordgo.Message, userID string, gekiHooks, names map[string]bool) bool {
 	if m.WebhookID != "" {
-		return gekiHooks[m.WebhookID] && m.Author != nil && names[m.Author.Username]
+		return m.WebhookID == userID || gekiHooks[m.WebhookID] && m.Author != nil && names[m.Author.Username]
 	}
 	return m.Author != nil && m.Author.ID == userID
 }
@@ -88,8 +89,11 @@ func runPurge(token string, args []string) {
 		if u.GlobalName != "" {
 			names[u.GlobalName] = true
 		}
+	} else if wh, werr := s.Webhook(*userID); werr == nil {
+		log.Printf("%s is the webhook %q", *userID, wh.Name)
 	} else {
-		log.Fatalf("user %s: %v", *userID, err)
+		// A deleted webhook's ID is unknown to both lookups but still on its messages.
+		log.Printf("%s is neither a user (%v) nor a webhook (%v): only messages carrying that ID will match", *userID, err, werr)
 	}
 	if mem, err := s.GuildMember(*guildID, *userID); err == nil && mem.Nick != "" {
 		names[mem.Nick] = true
