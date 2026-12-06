@@ -7,12 +7,15 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"regexp"
 	"strings"
@@ -846,7 +849,48 @@ func watchGateway(dg *discordgo.Session) {
 	}
 }
 
+// envFiles are where installs keep DISCORD_TOKEN: the sops-nix secret, then the
+// file `just install` writes. The systemd units pass it in the environment instead.
+var envFiles = []string{"/run/secrets/geki-env", "/etc/geki.env"}
+
+// parseEnv sets every KEY=value line of data that isn't already in the environment.
+func parseEnv(data string) {
+	for _, line := range strings.Split(data, "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok || strings.HasPrefix(k, "#") || os.Getenv(k) != "" {
+			continue
+		}
+		os.Setenv(k, strings.Trim(v, `"'`))
+	}
+}
+
+// loadEnvFile reads the first env file present. When it's root-only, geki runs
+// itself again under sudo, which asks for the password.
+func loadEnvFile() {
+	for _, path := range envFiles {
+		data, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if errors.Is(err, fs.ErrPermission) && os.Geteuid() != 0 {
+			sudo, lerr := exec.LookPath("sudo")
+			exe, eerr := os.Executable()
+			if lerr == nil && eerr == nil {
+				err = syscall.Exec(sudo, append([]string{"sudo", exe}, os.Args[1:]...), os.Environ())
+			}
+		}
+		if err != nil {
+			log.Fatal(err)
+		}
+		parseEnv(string(data))
+		return
+	}
+}
+
 func main() {
+	if os.Getenv("DISCORD_TOKEN") == "" {
+		loadEnvFile()
+	}
 	token := os.Getenv("DISCORD_TOKEN")
 	if token == "" {
 		log.Fatal("set DISCORD_TOKEN")

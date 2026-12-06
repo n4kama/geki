@@ -30,8 +30,10 @@ Whitelists and overrides live per-guild in `servers.json`. Use the account's Dis
 ## Purge a user's old messages (CLI)
 
 ```sh
-sudo bash -c 'set -a; . /etc/geki.env; geki purge --guild <server-id> --user <user-id> --older-than 1y [--dry-run]'
+geki purge --guild <server-id> --user <user-id> --older-than 1y [--dry-run]
 ```
+
+Without `DISCORD_TOKEN` in the environment, geki reads it from `/run/secrets/geki-env` (sops-nix) or `/etc/geki.env` (`just install`). When that file is root-only, geki runs itself again through `sudo`, which asks for your password.
 
 Deletes every message the user posted on that server before the cutoff (`90d`, `2w`, `6m`, `1y`), plus Geki's webhook reposts of their messages. A repost is matched by display name: the user's current username, global name and server nickname by default, and older names can be added with `--name <name>` (repeatable). A repost by someone else under one of those names is deleted too. `--dry-run` lists the messages without deleting them.
 

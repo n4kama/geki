@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -49,6 +50,18 @@ func TestPurgeMatch(t *testing.T) {
 	} {
 		if got := purgeMatch(&c.m, "me", hooks, names); got != c.want {
 			t.Errorf("purgeMatch(%+v) = %v, want %v", c.m, got, c.want)
+		}
+	}
+}
+
+func TestParseEnv(t *testing.T) {
+	t.Setenv("GEKI_T_SET", "kept")
+	t.Setenv("GEKI_T_A", "")
+	t.Setenv("GEKI_T_B", "")
+	parseEnv("# comment\nGEKI_T_A=abc=def\n GEKI_T_B=\"quoted\" \nGEKI_T_SET=overwritten\nnoequals\n")
+	for k, want := range map[string]string{"GEKI_T_A": "abc=def", "GEKI_T_B": "quoted", "GEKI_T_SET": "kept"} {
+		if got := os.Getenv(k); got != want {
+			t.Errorf("%s = %q, want %q", k, got, want)
 		}
 	}
 }
