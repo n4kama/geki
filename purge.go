@@ -125,6 +125,8 @@ func runPurge(token string, args []string) {
 	for i, ch := range channels {
 		log.Printf("#%s (%d/%d)", ch.Name, i+1, len(channels))
 		found := 0
+		archived := ch.ThreadMetadata != nil && ch.ThreadMetadata.Archived
+		reopened := false
 		before := snowflakeAt(cutoff)
 		for {
 			msgs, err := s.ChannelMessages(ch.ID, 100, before, "", "")
@@ -143,6 +145,12 @@ func runPurge(token string, args []string) {
 				}
 				fmt.Printf("#%s\t%s\t%s\t%.80q\n", ch.Name, m.Timestamp.Format("2006-01-02"), kind, m.Content)
 				if !*dryRun {
+					if archived && !reopened {
+						if err := setArchived(s, ch.ID, false); err != nil {
+							log.Printf("#%s: unarchive failed: %v", ch.Name, err)
+						}
+						reopened = true
+					}
 					if err := s.ChannelMessageDelete(ch.ID, m.ID); err != nil {
 						log.Printf("#%s %s: delete failed: %v", ch.Name, m.ID, err)
 						failed++
@@ -154,6 +162,11 @@ func runPurge(token string, args []string) {
 			}
 			before = msgs[len(msgs)-1].ID
 		}
+		if reopened {
+			if err := setArchived(s, ch.ID, true); err != nil {
+				log.Printf("#%s: re-archive failed: %v", ch.Name, err)
+			}
+		}
 		if found > 0 {
 			log.Printf("#%s: %d messages", ch.Name, found)
 		}
@@ -164,6 +177,12 @@ func runPurge(token string, args []string) {
 	} else {
 		log.Printf("done: %d messages deleted, %d failed", total-failed, failed)
 	}
+}
+
+// setArchived archives or unarchives a thread: Discord refuses deletes in an archived one.
+func setArchived(s *discordgo.Session, threadID string, archived bool) error {
+	_, err := s.ChannelEditComplex(threadID, &discordgo.ChannelEdit{Archived: &archived})
+	return err
 }
 
 // purgeChannels lists the guild's channels plus its active and archived threads.
